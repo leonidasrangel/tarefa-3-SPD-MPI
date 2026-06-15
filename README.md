@@ -34,3 +34,53 @@ Instale as dependências via `pip`:
 
 ```bash
 pip install numpy mpi4py opencv-python matplotlib
+
+```
+
+## ⚙️ Como Usar
+
+### 1. Testar a Corretude
+
+Antes de rodar benchmarks de desempenho, é recomendado garantir que a divisão paralela está funcionando corretamente para as matrizes:
+
+```bash
+python teste_corretude.py
+
+```
+
+*(Espera-se que o console exiba que todos os testes passaram, cobrindo divisões iguais, desiguais e tratamento de bordas).*
+
+### 2. Gerar uma Imagem de Teste (Opcional)
+
+Você pode rodar o benchmark com uma imagem própria (bastando nomeá-la como `imagem.png`), ou gerar uma matriz sintética pesada:
+
+```bash
+python gerar_imagem.py --altura 3000 --largura 3000 --ruido 0.05 --saida imagem.png
+
+```
+
+### 3. Executar o Benchmark Completo
+
+Para rodar a bateria de testes que compara o tempo sequencial com os tempos utilizando 2, 4 e 8 processos:
+
+```bash
+python benchmark.py
+
+```
+
+Você pode customizar a execução passando argumentos:
+
+```bash
+python benchmark.py --filtros media,mediana --processos 2,4,8,16 --reps 30 --aquecimento 2
+
+```
+
+### 4. Analisar os Resultados
+
+Após a conclusão do orquestrador `benchmark.py`, os seguintes artefatos serão gerados na raiz do projeto:
+
+* `resultados_speedup.csv`: Tabela com tempo bruto, variância, *speedup* e eficiência.
+* `tabela_speedup.md`: Tabela formatada em Markdown, pronta para leitura.
+* `tempo_por_processos.png`: Gráfico visual em escala logarítmica relacionando o número de processos com o tempo de execução.
+* Vários arquivos `.json` detalhando cada rodada de forma independente.
+
