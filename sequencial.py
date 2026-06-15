@@ -1,26 +1,3 @@
-"""
-sequencial.py
-=============
-
-Versao SEQUENCIAL (1 processo, sem MPI). Aplica o filtro escolhido a imagem
-inteira varias vezes, mede o tempo de cada repeticao, descarta o aquecimento
-(warm-up), remove outliers e grava as estatisticas em JSON.
-
-Este e o tempo de referencia (T_seq) usado para calcular o speedup.
-
-Usa OpenCV (cv2) para carregar e salvar a imagem, alinhado com os slides do
-professor (pagina 9: "pip install opencv-python").
-
-Metodologia (pagina 16 dos slides):
-    - warm-up : 2 primeiras repeticoes descartadas
-    - isolamento de ruido: 30 repeticoes dentro do script (sem reiniciar processo)
-    - remocao de outliers: metodo IQR
-
-Uso:
-    py sequencial.py --filtro media   --reps 30 --imagem imagem.png
-    py sequencial.py --filtro mediana --reps 30 --imagem imagem.png
-"""
-
 import argparse
 import time
 import numpy as np
@@ -28,7 +5,6 @@ import cv2
 
 from filtros import FILTROS
 from bench_utils import resumir_tempos, salvar_json
-
 
 def main():
     p = argparse.ArgumentParser(description="Versao sequencial dos filtros.")
@@ -42,8 +18,6 @@ def main():
     args = p.parse_args()
 
     kernel = FILTROS[args.filtro]
-
-    # Carrega a imagem com OpenCV em escala de cinza (como nos slides - pagina 9).
     img = cv2.imread(args.imagem, cv2.IMREAD_GRAYSCALE)
     if img is None:
         raise FileNotFoundError(
@@ -72,8 +46,6 @@ def main():
 
     caminho = args.saida or f"seq_{args.filtro}.json"
     salvar_json(caminho, resultado)
-
-    # Salva a imagem filtrada como PNG.
     saida_png = f"saida_{args.filtro}_seq.png"
     cv2.imwrite(saida_png, saida)
 

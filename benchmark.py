@@ -1,45 +1,16 @@
-"""
-benchmark.py
-============
-
-Orquestrador do experimento. Ele:
-
-  1. Garante que a imagem de teste existe (gera se preciso).
-  2. Roda a versao SEQUENCIAL de cada filtro (tempo de referencia T_seq).
-  3. Roda a versao PARALELA de cada filtro com 2, 4 e 8 processos.
-  4. Le todos os resultados JSON, monta a TABELA DE SPEEDUP e desenha o
-     GRAFICO de tempo por numero de processos.
-
-IMPORTANTE (metodologia da aula): cada combinacao (filtro, n_processos) e
-lancada com ``mpiexec`` UMA UNICA vez. As repeticoes acontecem DENTRO do
-programa (laco em paralelo_mpi.py). Ou seja, NAO chamamos ``mpiexec`` uma vez
-por repeticao -- isso forcaria um "inicio frio" do ambiente MPI a cada amostra,
-adicionando tempo extra e simetrico que so atrapalha a medicao.
-
-    speedup(P) = T_seq / T_paralelo(P)
-
-Uso:
-    py benchmark.py                          # 2,4,8 processos; filtros media e mediana
-    py benchmark.py --processos 2,4 --reps 20
-"""
-
 import argparse
 import os
 import subprocess
 import sys
 
 import numpy as np
-
 from bench_utils import carregar_json
 
-
 def executar(comando):
-    """Executa um comando, repassando a saida para o terminal. Aborta se falhar."""
     print(">>", " ".join(comando))
     res = subprocess.run(comando)
     if res.returncode != 0:
         raise SystemExit(f"Comando falhou (codigo {res.returncode}): {' '.join(comando)}")
-
 
 def main():
     p = argparse.ArgumentParser(description="Orquestra o benchmark sequencial vs MPI.")
@@ -54,9 +25,8 @@ def main():
     filtros = [f.strip() for f in args.filtros.split(",") if f.strip()]
     lista_processos = [int(x) for x in args.processos.split(",") if x.strip()]
 
-    python = sys.executable  # mesmo interpretador que esta rodando este script
+    python = sys.executable  
 
-    # MS-MPI pode nao estar no PATH; usa o caminho fixo se necessario
     mpiexec = "mpiexec"
     mpi_fixo = r"C:\Program Files\Microsoft MPI\Bin\mpiexec.exe"
     if not any(
@@ -65,16 +35,13 @@ def main():
     ) and os.path.exists(mpi_fixo):
         mpiexec = mpi_fixo
 
-    # 1) Garante a imagem de teste.
     if not os.path.exists(args.imagem):
         print("Imagem nao encontrada; gerando uma nova...")
         executar([python, "gerar_imagem.py", "--saida", args.imagem])
 
-    resultados = {}  # (filtro, n_processos) -> dicionario JSON carregado
+    resultados = {} 
 
-    # 2 e 3) Roda sequencial e paralelo para cada filtro.
     for filtro in filtros:
-        # --- Sequencial (T_seq) ---
         saida_seq = f"seq_{filtro}.json"
         executar([python, "sequencial.py",
                   "--filtro", filtro, "--reps", str(args.reps),
@@ -82,7 +49,6 @@ def main():
                   "--imagem", args.imagem, "--saida", saida_seq])
         resultados[(filtro, 1)] = carregar_json(saida_seq)
 
-        # --- Paralelo (2, 4, 8 ...) ---
         for nproc in lista_processos:
             saida_par = f"par_{filtro}_{nproc}.json"
             executar([mpiexec, "-n", str(nproc), python, "paralelo_mpi.py",
@@ -91,13 +57,11 @@ def main():
                       "--imagem", args.imagem, "--saida", saida_par])
             resultados[(filtro, nproc)] = carregar_json(saida_par)
 
-    # 4) Tabela de speedup + grafico.
     montar_tabela(filtros, lista_processos, resultados)
     desenhar_grafico(filtros, lista_processos, resultados)
 
 
 def montar_tabela(filtros, lista_processos, resultados):
-    """Imprime e salva (CSV + Markdown) a tabela de speedup."""
     linhas_csv = ["filtro,n_processos,tempo_medio_s,variancia,speedup,eficiencia"]
     linhas_md = ["| Filtro | Processos | Tempo medio (s) | Variancia | Speedup | Eficiencia |",
                  "|--------|-----------|-----------------|-----------|---------|------------|"]
@@ -105,8 +69,6 @@ def montar_tabela(filtros, lista_processos, resultados):
     print("\n================ TABELA DE SPEEDUP ================")
     for filtro in filtros:
         t_seq = resultados[(filtro, 1)]["estatisticas"]["media"]
-
-        # Linha do sequencial (speedup de referencia = 1).
         var_seq = resultados[(filtro, 1)]["estatisticas"]["variancia"]
         print(f"{filtro:8s} | seq | {t_seq:8.4f}s | speedup 1.00")
         linhas_csv.append(f"{filtro},1,{t_seq:.6f},{var_seq:.3e},1.000,1.000")
@@ -132,10 +94,9 @@ def montar_tabela(filtros, lista_processos, resultados):
 
 
 def desenhar_grafico(filtros, lista_processos, resultados):
-    """Desenha o grafico de tempo medio por numero de processos (escala log2 em x)."""
     try:
         import matplotlib
-        matplotlib.use("Agg")  # backend sem janela (so salva arquivo)
+        matplotlib.use("Agg")  
         import matplotlib.pyplot as plt
     except Exception:
         print("matplotlib nao instalado; grafico nao gerado (a tabela foi salva).")
